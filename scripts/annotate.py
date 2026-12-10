@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from snowdepth.frames import CAMERAS, DEFAULT_ROOT, list_frames, stratified_sample  # noqa: E402
@@ -36,6 +37,8 @@ SNOW_EVENT = ("2026-11-28T14:00", "2026-11-28T19:00")  # from the readme
 FIELDS = ["camera", "gage", "time_utc", "file", "roi_x", "roi_y", "roi_w", "roi_h",
           "top_x", "top_y", "snow_x", "snow_y", "reading_cm", "status"]
 ZOOM_MAX = (1500, 950)  # max display size of the ROI view
+BANNER_H = 52           # instruction banner above the image
+BANNER_MIN_W = 760      # minimum window width so the banner text is never clipped
 
 
 def load_rois() -> dict:
@@ -77,12 +80,19 @@ def annotate_frame(win: str, crop, scale: float, title: str):
                 cv2.drawMarker(v, (round(x * scale), round(y * scale)), col, cv2.MARKER_CROSS, 24, 2)
         prompt = ["click gage TOP", "click SNOW LINE",
                   f"reading cm: {state['typed']}_  (Enter to confirm)"][state["stage"]]
-        cv2.rectangle(v, (0, 0), (v.shape[1], 26), (0, 0, 0), -1)
-        cv2.putText(v, f"{title} | {prompt} | s skip, b back, u redo, n no-snow, q quit",
-                    (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
-        cv2.imshow(win, v)
+        # Banner sits above the image (never covers the gage) on a canvas wide
+        # enough for the text, however narrow the ROI is.
+        canvas = np.zeros((BANNER_H + v.shape[0], max(v.shape[1], BANNER_MIN_W), 3), np.uint8)
+        canvas[BANNER_H:, :v.shape[1]] = v
+        for i, line in enumerate((f"{title} | {prompt}", "keys: s skip | b back | u redo | n no-snow | q quit")):
+            cv2.putText(canvas, line, (8, 20 + 22 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                        (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.imshow(win, canvas)
 
     def on_mouse(event, x, y, *_):
+        y -= BANNER_H
+        if y < 0 or x >= view0.shape[1] or y >= view0.shape[0]:
+            return  # click on the banner or the padding
         if event == cv2.EVENT_LBUTTONDOWN and state["stage"] < 2:
             key = ("top", "snow")[state["stage"]]
             state[key] = (x / scale, y / scale)
