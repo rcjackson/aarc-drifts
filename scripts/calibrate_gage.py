@@ -21,11 +21,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from snowdepth.frames import CAMERAS, DEFAULT_ROOT, list_frames  # noqa: E402
-from snowdepth.gage import (GageGeometry, estimate_rotation, fit_projective,  # noqa: E402
+from snowdepth.gage import (GageGeometry, estimate_rotation, find_bar_band, fit_projective,  # noqa: E402
                             locate_bars, normalise_face)
 
 COLOR_SAT = 40          # mean HSV saturation above which a frame counts as colour (not IR/grey)
-FACE_ROWS = (60, 600)   # rectified rows over which face brightness is measured
+FACE_ROWS_FRAC = (0.086, 0.86)   # rows (fraction of ROI height) over which face brightness is measured
 
 
 def overlay(geom: GageGeometry, bgr_rect: np.ndarray, out: Path, x_crop=(50, 150), scale=3) -> None:
@@ -73,6 +73,16 @@ def main() -> None:
                     help="columns of plain gage face in the rectified ROI")
     ap.add_argument("--bar-band", type=int, nargs=2, default=(96, 100), metavar=("X0", "X1"),
                     help="columns where only the 10 cm bars/5 cm wedges are dark (no dots, squares, numerals)")
+    ap.add_argument("--select", choices=("colour", "bright"), default="colour",
+                    help="calibration frames: 'colour' drops IR/grey frames (game camera); 'bright' keeps frames "
+                         "with ROI mean brightness in (--min-brightness, --max-brightness) (colour-only cameras)")
+    ap.add_argument("--min-brightness", type=float, default=130)
+    ap.add_argument("--max-brightness", type=float, default=235)
+    ap.add_argument("--rot-limit", type=float, default=6.0, help="largest tilt (deg) to search")
+    ap.add_argument("--auto-bands", action="store_true",
+                    help="find the bar band automatically (needs --spacing, or labels to infer it); "
+                         "the face band is then the strip just left of it")
+    ap.add_argument("--spacing", type=float, help="expected px between 10 cm bars (for --auto-bands)")
     ap.add_argument("--out", type=Path, default=Path("outputs/step3"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -82,25 +92,47 @@ def main() -> None:
     x, y, w, h = roi
 
     frames = list_frames(args.camera, args.root)
-    crops, is_color = [], []
-    for f in frames:
-        c = cv2.imread(str(f.path))[y:y + h, x:x + w]
-        crops.append(c)
-        is_color.append(cv2.cvtColor(c, cv2.COLOR_BGR2HSV)[..., 1].mean() > COLOR_SAT)
-    color = [c for c, k in zip(crops, is_color) if k]
-    ir = [c for c, k in zip(crops, is_color) if not k]
-    print(f"{len(frames)} frames: {len(color)} colour (calibration), {len(ir)} IR/grey")
+    crops = [cv2.imread(str(f.path))[y:y + h, x:x + w] for f in frames]
+    if args.select == "colour":
+        keep = [cv2.cvtColor(c, cv2.COLOR_BGR2HSV)[..., 1].mean() > COLOR_SAT for c in crops]
+    else:
+        keep = [args.min_brightness < cv2.cvtColor(c, cv2.COLOR_BGR2GRAY).mean() < args.max_brightness for c in crops]
+    color = [c for c, k in zip(crops, keep) if k]
+    other = [c for c, k in zip(crops, keep) if not k]
+    print(f"{len(frames)} frames: {len(color)} used for calibration ({args.select}), {len(other)} not")
+    if len(color) < 5:
+        sys.exit("too few calibration frames; adjust --select/--min-brightness")
 
     gray = lambda c: cv2.cvtColor(c, cv2.COLOR_BGR2GRAY)  # noqa: E731
-    rot, rot_sd = estimate_rotation([gray(c) for c in color])
-    rot_ir, _ = estimate_rotation([gray(c) for c in ir[:20]])
-    print(f"rotation: {rot:+.2f} deg (colour, sd {rot_sd:.2f}); IR cross-check {rot_ir:+.2f} deg")
+    rot_frames = color[:: max(1, len(color) // 40)]   # at most ~40 frames; rotation is cheap but not that cheap
+    rot, rot_sd = estimate_rotation([gray(c) for c in rot_frames], limit=args.rot_limit)
+    msg = f"rotation: {rot:+.2f} deg (sd {rot_sd:.2f} over {len(rot_frames)} frames)"
+    if args.select == "colour" and other:
+        msg += f"; IR cross-check {estimate_rotation([gray(c) for c in other[:20]], limit=args.rot_limit)[0]:+.2f} deg"
+    print(msg)
+    face_rows = (round(FACE_ROWS_FRAC[0] * h), round(FACE_ROWS_FRAC[1] * h))
 
     # Provisional geometry (no scale yet) just to reuse the rectify code.
     geom = GageGeometry(args.camera, args.gage, roi, rot, tuple(args.face_band), tuple(args.bar_band),
                         [], [], (0, 0, 0), 0.0, len(color))
     rect_gray = [gray(geom.rectify_roi(c)).astype(np.float32) for c in color]
-    norm = [normalise_face(r, geom.face_band, FACE_ROWS) for r in rect_gray]
+    if args.auto_bands:
+        spacing = args.spacing
+        ann_path = Path("annotations") / f"{args.camera}_{args.gage}.csv"
+        if spacing is None and ann_path.exists():
+            a = pd.read_csv(ann_path)
+            a = a[a.status == "ok"]
+            spacing = float(((a.snow_y - a.top_y) / (100 - a.reading_cm)).median() * 10)
+        if spacing is None:
+            sys.exit("--auto-bands needs --spacing or an annotation file to infer it")
+        # Rough normalisation by the median of the whole ROI just to find the band.
+        pre = [r / max(float(np.median(r)), 1.0) for r in rect_gray]
+        (b0, b1), score = find_bar_band(pre, spacing)
+        geom.bar_band = (b0, b1)
+        geom.face_band = (max(0, b0 - 8), max(1, b0 - 2))
+        print(f"auto bands (expected bar spacing {spacing:.1f} px): bars x={b0}-{b1} (score {score:.3f}), "
+              f"face x={geom.face_band[0]}-{geom.face_band[1]}")
+    norm = [normalise_face(r, geom.face_band, face_rows) for r in rect_gray]
 
     bar_y = locate_bars(norm, geom.bar_band)
     bar_cm = 100.0 - 10.0 * np.arange(len(bar_y))   # first bar is the 100 cm bar at the gage top
@@ -117,7 +149,9 @@ def main() -> None:
 
     # QA overlay on the median colour frame.
     mid = color[len(color) // 2]
-    overlay(geom, geom.rectify_roi(mid), args.out / f"{args.camera}_{args.gage}_overlay.png")
+    pad = 35
+    overlay(geom, geom.rectify_roi(mid), args.out / f"{args.camera}_{args.gage}_overlay.png",
+            x_crop=(max(0, geom.bar_band[0] - pad), min(w, geom.bar_band[1] + pad)), scale=3 if h > 500 else 5)
     print(f"QA overlay: {args.out / f'{args.camera}_{args.gage}_overlay.png'}")
 
     ann_path = Path("annotations") / f"{args.camera}_{args.gage}.csv"

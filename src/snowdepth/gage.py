@@ -96,6 +96,35 @@ def locate_bars(norm_stack: list[np.ndarray], bar_band: tuple[int, int],
     return np.array(out)
 
 
+def find_bar_band(norm_stack: list[np.ndarray], spacing_px: float, width: int = 4,
+                  tol: float = 0.15) -> tuple[tuple[int, int], float]:
+    """Find the column strip where the 10 cm bars repeat at ``spacing_px``.
+
+    Scores every ``width``-column window by the autocorrelation of its (high-passed)
+    row profile at lags within ``tol`` of the expected bar spacing, penalising windows
+    that repeat equally strongly at half that spacing (the 5 cm wedges / 2 cm squares),
+    and weights by signal strength. Returns ``((x0, x1), score)``.
+    """
+    avg = np.mean(norm_stack, axis=0)
+    H, W = avg.shape
+    k = max(3, int(2 * spacing_px) | 1)
+    lags = np.arange(int(spacing_px * (1 - tol)), int(np.ceil(spacing_px * (1 + tol))) + 1)
+    half = np.arange(max(2, int(spacing_px * 0.5 * (1 - tol))), int(np.ceil(spacing_px * 0.5 * (1 + tol))) + 1)
+
+    def ac(p: np.ndarray, L: np.ndarray) -> float:
+        d = float((p * p).sum()) or 1.0
+        return max(float((p[:-l] * p[l:]).sum()) / d for l in L if 0 < l < len(p))
+
+    best = ((0, width), -1.0)
+    for x0 in range(0, W - width + 1):
+        p = 1.0 - avg[:, x0:x0 + width].mean(1)
+        p = p - cv2.blur(p.reshape(-1, 1), (1, k)).ravel()
+        score = (ac(p, lags) - 0.5 * max(ac(p, half), 0.0)) * float(p.std())
+        if score > best[1]:
+            best = ((x0, x0 + width), score)
+    return best
+
+
 def fit_projective(z: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
     """Least-squares (a, b, c) for y = (a z + b)/(1 + c z); linear in (a, b, c)."""
     A = np.column_stack([z, np.ones_like(z), -z * y])
