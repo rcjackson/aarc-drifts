@@ -178,7 +178,29 @@ def marks_estimate(geom: GageGeometry, roi_img: np.ndarray) -> tuple[float, floa
     return float(zs[i]), float(sse[i] / ok.sum()), ref
 
 
-MIN_EVIDENCE = 0.6        # below this the step is weak (all hand-labelled frames were >= 0.64)
+SAT_PIXEL = 245           # a channel at or above this counts as blown out
+SAT_FACE_CM = (20.0, 40.0)  # gage face rows used for the saturation check (well above the snow)
+SAT_FRACTION_MAX = 0.3    # above this the face is overexposed and the squares are unreliable
+
+
+def face_saturation(geom: GageGeometry, roi_img: np.ndarray) -> float:
+    """Fraction of gage-face pixels (20-40 cm, square columns) with a blown-out channel.
+
+    Direct low sun saturates the face on the Brinno gages; the square contrast measure
+    then reads 1.5-2.5 cm too shallow without any warning in the fit itself. On the
+    33 labelled BrinnoN frames this fraction is 0.00-0.18 for every frame within
+    1.2 cm of the label and 0.56-0.68 for the nine overexposed ones (seven of which were
+    off by 1.5-2.4 cm).
+    """
+    P = params(geom)
+    rect = geom.rectify_roi(roi_img)
+    a, b = sorted(int(round(float(geom.cm_to_y(c)))) for c in SAT_FACE_CM)
+    a, b = max(a, 0), min(b, rect.shape[0])
+    face = rect[a:b, P.mark_cols[0]:P.mark_cols[1]]
+    return float((face.max(axis=2) >= SAT_PIXEL).mean()) if face.size else float("nan")
+
+
+MIN_EVIDENCE = 0.6       # below this the step is weak (all hand-labelled frames were >= 0.64)
 OUTLIER_CM = 1.5          # max deviation from neighbouring frames before a frame is suspect
 OUTLIER_NEIGHBOURS = 3    # frames each side used for the neighbour median
 

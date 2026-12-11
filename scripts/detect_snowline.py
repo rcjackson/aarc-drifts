@@ -21,7 +21,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from snowdepth.frames import CAMERAS, DEFAULT_ROOT, list_frames  # noqa: E402
 from snowdepth.gage import GageGeometry  # noqa: E402
-from snowdepth.snowline import detect, flag_suspect  # noqa: E402
+from snowdepth.snowline import SAT_FRACTION_MAX, detect, face_saturation, flag_suspect  # noqa: E402
 
 COLOR_SAT = 40
 DAY_BRIGHTNESS = 110   # ROI mean gray above which a colour-only camera frame counts as daylight
@@ -53,11 +53,15 @@ def main() -> None:
             kind = "day" if cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).mean() > DAY_BRIGHTNESS else "dim"
         rows.append(dict(file=f.path.name, time_utc=f.time.isoformat(), kind=kind,
                          depth_cm=s.cm, y_rect=s.y_rect, evidence=s.evidence, usable=s.usable,
+                         sat_face=face_saturation(geom, roi),
                          marks_cm=s.marks_cm, marks_ref=s.marks_ref, marks_used=s.marks_used,
                          ev_face=s.evidence_face, ev_edge=s.evidence_edge,
                          cm_face_only=float(geom.y_to_cm(s.y_face)), cm_edge_only=float(geom.y_to_cm(s.y_edge))))
     det = pd.DataFrame(rows).sort_values("time_utc").reset_index(drop=True)
     det["suspect"] = flag_suspect(det.depth_cm.to_numpy(), det.evidence.to_numpy())
+    if geom.mark_bias_cm is not None:      # squares-only gages: overexposed faces read 1.5-2.5 cm shallow
+        det["overexposed"] = det.sat_face > SAT_FRACTION_MAX
+        det["suspect"] |= det.overexposed & det.usable
     out = args.out / f"{args.camera}_{args.gage}_snowline.csv"
     det.to_csv(out, index=False)
     suspect_list = args.out / f"{args.camera}_{args.gage}_suspect.txt"

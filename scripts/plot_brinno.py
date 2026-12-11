@@ -65,13 +65,13 @@ def main() -> None:
                 label="Brinno, measured")
         inr, off = bad[bad.depth_cm <= YLIM[1] - 0.5], bad[bad.depth_cm > YLIM[1] - 0.5]
         ax.plot(inr.time_utc, inr.depth_cm, "X", ms=8, mfc=INK2, mec=SURFACE, mew=1, ls="none", zorder=5,
-                label="Brinno, flagged as outlier")
+                label="Brinno, flagged (outlier or overexposed)")
         for _, r in off.iterrows():          # off-scale: pin to the top edge (count and max go in the panel subtitle)
             ax.plot(r.time_utc, YLIM[1] - 0.25, "^", ms=7, mfc=INK2, mec=SURFACE, mew=1, zorder=5)
 
         n_all, n_ok = len(d), int(d.usable.sum())
         ax.set_title(f"{cam} {gage}", loc="left", fontsize=11, fontweight="bold", color=INK, pad=19)
-        sub = f"{n_ok} of {n_all} frames measurable ({100 * n_ok / n_all:.0f}%); {len(bad)} flagged as outliers"
+        sub = f"{n_ok} of {n_all} frames measurable ({100 * n_ok / n_all:.0f}%); {len(bad)} flagged"
         if len(off):
             sub += f", {len(off)} of them off scale (▲, up to {off.depth_cm.max():.0f} cm)"
         ax.text(0.0, 1.015, sub, transform=ax.transAxes, ha="left", va="bottom", fontsize=9, color=INK2)
@@ -108,9 +108,11 @@ def main() -> None:
              fontsize=10, color=INK2, ha="left", va="top")
     fig.text(0.07, 0.012,
              "Automatic detection; first draft. BrinnoN is the same gage as the game camera's, so its depths are comparable directly.\n"
-             "The east gages stand elsewhere: their absolute depth differs, and they rose about 15% more over the event.",
+             "The east gages stand elsewhere: their absolute depth differs, and they rose about 15% more over the event.\n"
+             "Against hand labels, unflagged frames are within 1.2 cm (BrinnoN, 24 labels, mean 0.5 cm) and 1.3 cm (east gages, 15 labels, all during the event; other hours unchecked).\n"
+             "BrinnoN's flags are mostly direct low sun blowing out the gage face (Nov 29, 20:00-24:00 UTC): those frames read up to 2.4 cm too shallow.",
              fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.5)
-    fig.subplots_adjust(left=0.07, right=0.975, top=0.895, bottom=0.125, hspace=0.30)
+    fig.subplots_adjust(left=0.07, right=0.975, top=0.895, bottom=0.15, hspace=0.30)
 
     out = args.dir / "brinno_timeseries.png"
     fig.savefig(out, facecolor=SURFACE)
