@@ -17,6 +17,10 @@ Keys:  s skip frame | b back | u redo current frame | n mark "no snow line visib
 Usage:
     python -I scripts/annotate.py gamecameraN typeM_1 --n 30
 Re-running resumes: frames already in the CSV are skipped.
+
+To label specific frames (e.g. ones the detector flagged) instead of a sample:
+    python -I scripts/annotate.py gamecameraN typeM_1 --files-from outputs/step5/gamecameraN_typeM_1_suspect.txt
+    python -I scripts/annotate.py gamecameraN typeM_1 --files gamecameraN-20261128_234207.JPG
 """
 from __future__ import annotations
 
@@ -49,6 +53,15 @@ def load_rois() -> dict:
 def save_rois(rois: dict) -> None:
     ANN_DIR.mkdir(exist_ok=True)
     (ANN_DIR / "rois.json").write_text(json.dumps(rois, indent=2, sort_keys=True) + "\n")
+
+
+def read_file_list(path: Path) -> list[str]:
+    """Frame file names from a text list (one per line) or a CSV with a 'file' column."""
+    if path.suffix.lower() == ".csv":
+        with path.open() as fh:
+            return [r["file"] for r in csv.DictReader(fh) if r.get("file")]
+    lines = (ln.strip() for ln in path.read_text().splitlines())
+    return [ln for ln in lines if ln and not ln.startswith("#")]
 
 
 def read_rows(path: Path) -> list[dict]:
@@ -133,13 +146,30 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("camera", choices=CAMERAS)
     ap.add_argument("gage", help="your label for the gage, e.g. typeM_1 or barber_2")
-    ap.add_argument("--n", type=int, default=30, help="number of frames to sample")
+    ap.add_argument("--n", type=int, default=30, help="number of frames to sample (ignored with --files/--files-from)")
+    ap.add_argument("--files", nargs="+", metavar="NAME",
+                    help="annotate exactly these frames (file names) instead of a sample")
+    ap.add_argument("--files-from", type=Path, metavar="LIST",
+                    help="text file with one frame file name per line ('#' comments ok), or a CSV with a 'file' column")
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     ap.add_argument("--reroi", action="store_true", help="redraw the ROI")
     args = ap.parse_args()
 
     key = f"{args.camera}/{args.gage}"
-    frames = stratified_sample(list_frames(args.camera, args.root), args.n, event=SNOW_EVENT)
+    all_frames = list_frames(args.camera, args.root)
+    wanted = list(args.files or [])
+    if args.files_from:
+        wanted += read_file_list(args.files_from)
+    if wanted:
+        by_name = {f.path.name: f for f in all_frames}
+        missing = [n for n in wanted if n not in by_name]
+        if missing:
+            print(f"warning: {len(missing)} name(s) not found for {args.camera}: {missing[:5]}")
+        frames = sorted({by_name[n] for n in wanted if n in by_name}, key=lambda f: f.time)
+        if not frames:
+            sys.exit("none of the requested files exist")
+    else:
+        frames = stratified_sample(all_frames, args.n, event=SNOW_EVENT)
     csv_path = ANN_DIR / f"{args.camera}_{args.gage}.csv"
     rows = read_rows(csv_path)
     done = {r["file"] for r in rows}
