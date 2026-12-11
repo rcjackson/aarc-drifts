@@ -37,6 +37,7 @@ def main() -> None:
     ap.add_argument("gage")
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     ap.add_argument("--out", type=Path, default=Path("outputs/step5"))
+    ap.add_argument("--no-marks", action="store_true", help="disable the square-visibility cap (baseline)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -44,10 +45,11 @@ def main() -> None:
     rows = []
     for f in list_frames(args.camera, args.root):
         roi = geom.crop(cv2.imread(str(f.path)))
-        s = detect(geom, roi)
+        s = detect(geom, roi, use_marks=not args.no_marks)
         ir = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)[..., 1].mean() <= COLOR_SAT
         rows.append(dict(file=f.path.name, time_utc=f.time.isoformat(), kind="IR" if ir else "colour",
                          depth_cm=s.cm, y_rect=s.y_rect, evidence=s.evidence,
+                         marks_cm=s.marks_cm, marks_ref=s.marks_ref, marks_used=s.marks_used,
                          ev_face=s.evidence_face, ev_edge=s.evidence_edge,
                          cm_face_only=float(geom.y_to_cm(s.y_face)), cm_edge_only=float(geom.y_to_cm(s.y_edge))))
     det = pd.DataFrame(rows).sort_values("time_utc").reset_index(drop=True)
