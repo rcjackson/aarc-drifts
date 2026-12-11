@@ -21,8 +21,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from snowdepth.frames import CAMERAS, DEFAULT_ROOT, list_frames  # noqa: E402
-from snowdepth.gage import (GageGeometry, estimate_rotation, find_bar_band, fit_projective,  # noqa: E402
-                            locate_bars, normalise_face)
+from snowdepth.gage import (GageGeometry, estimate_rotation, find_bar_band, find_mark_cols,  # noqa: E402
+                            fit_projective, locate_bars, normalise_face)
 
 COLOR_SAT = 40          # mean HSV saturation above which a frame counts as colour (not IR/grey)
 FACE_ROWS_FRAC = (0.086, 0.86)   # rows (fraction of ROI height) over which face brightness is measured
@@ -82,6 +82,9 @@ def main() -> None:
     ap.add_argument("--auto-bands", action="store_true",
                     help="find the bar band automatically (needs --spacing, or labels to infer it); "
                          "the face band is then the strip just left of it")
+    ap.add_argument("--auto-marks", action="store_true",
+                    help="find the columns of the 2 cm squares and store them (needed by the snow line detector "
+                         "for gages other than the game camera's)")
     ap.add_argument("--spacing", type=float, help="expected px between 10 cm bars (for --auto-bands)")
     ap.add_argument("--out", type=Path, default=Path("outputs/step3"))
     args = ap.parse_args()
@@ -145,6 +148,9 @@ def main() -> None:
     print(f"{len(bar_y)} bars ({bar_cm[0]:.0f}..{bar_cm[-1]:.0f} cm), spacing {spacing[0]:.1f} -> {spacing[-1]:.1f} px "
           f"({spacing[0] / 10:.2f} -> {spacing[-1] / 10:.2f} px/cm)")
     print(f"projective fit rms {geom.rms_px:.2f} px (= {geom.rms_px / (spacing.mean() / 10):.2f} cm)")
+    if args.auto_marks:
+        geom.mark_cols = find_mark_cols(geom, rect_gray[::3])
+        print(f"2 cm square columns: x={geom.mark_cols[0]}-{geom.mark_cols[1]}")
     print(f"saved {geom.save()}")
 
     # QA overlay on the median colour frame.

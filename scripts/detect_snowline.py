@@ -24,6 +24,7 @@ from snowdepth.gage import GageGeometry  # noqa: E402
 from snowdepth.snowline import detect, flag_suspect  # noqa: E402
 
 COLOR_SAT = 40
+DAY_BRIGHTNESS = 110   # ROI mean gray above which a colour-only camera frame counts as daylight
 
 
 def stats(label: str, e: pd.Series) -> None:
@@ -46,9 +47,12 @@ def main() -> None:
     for f in list_frames(args.camera, args.root):
         roi = geom.crop(cv2.imread(str(f.path)))
         s = detect(geom, roi, use_marks=not args.no_marks)
-        ir = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)[..., 1].mean() <= COLOR_SAT
-        rows.append(dict(file=f.path.name, time_utc=f.time.isoformat(), kind="IR" if ir else "colour",
-                         depth_cm=s.cm, y_rect=s.y_rect, evidence=s.evidence,
+        if f.camera.startswith("gamecamera"):   # has an IR night mode
+            kind = "colour" if cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)[..., 1].mean() > COLOR_SAT else "IR"
+        else:                                    # colour-only: classify by brightness
+            kind = "day" if cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).mean() > DAY_BRIGHTNESS else "dim"
+        rows.append(dict(file=f.path.name, time_utc=f.time.isoformat(), kind=kind,
+                         depth_cm=s.cm, y_rect=s.y_rect, evidence=s.evidence, usable=s.usable,
                          marks_cm=s.marks_cm, marks_ref=s.marks_ref, marks_used=s.marks_used,
                          ev_face=s.evidence_face, ev_edge=s.evidence_edge,
                          cm_face_only=float(geom.y_to_cm(s.y_face)), cm_edge_only=float(geom.y_to_cm(s.y_edge))))
@@ -59,7 +63,7 @@ def main() -> None:
     suspect_list = args.out / f"{args.camera}_{args.gage}_suspect.txt"
     suspect_list.write_text("# frames flagged by flag_suspect(); label with annotate.py --files-from\n"
                             + "\n".join(det.loc[det.suspect, "file"]) + "\n")
-    print(f"{len(det)} frames -> {out}")
+    print(f"{len(det)} frames ({int(det.usable.sum())} with a usable measurement) -> {out}")
     print(f"{int(det.suspect.sum())} suspect frames -> {suspect_list}")
 
     ann_path = Path("annotations") / f"{args.camera}_{args.gage}.csv"
@@ -69,6 +73,9 @@ def main() -> None:
     ann = ann[ann.status == "ok"].copy()
     ann["click_cm"] = [float(geom.y_to_cm(geom.to_rect(x, y)[1])) for x, y in zip(ann.snow_x, ann.snow_y)]
     m = ann.merge(det, on="file", suffixes=("", "_det"))
+    if (~m.usable).any():
+        print(f"\n{int((~m.usable).sum())} of {len(m)} labelled frames have no usable measurement (excluded below)")
+    m = m[m.usable].copy()
     m["err_click"] = m.depth_cm - m.click_cm
     m["err_read"] = m.depth_cm - m.reading_cm
     m["err_face_only"] = m.cm_face_only - m.click_cm

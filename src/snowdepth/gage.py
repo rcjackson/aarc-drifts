@@ -125,6 +125,40 @@ def find_bar_band(norm_stack: list[np.ndarray], spacing_px: float, width: int = 
     return best
 
 
+def find_mark_cols(geom: "GageGeometry", rect_gray: list[np.ndarray], rng_cm: tuple[float, float] = (22, 64),
+                   half_cm: float = 0.4) -> tuple[int, int]:
+    """Columns holding the 2 cm squares: where predicted-square rows are darkest vs the rows between.
+
+    Uses the calibrated scale to place squares at even cm, scores each column by
+    (brighter neighbouring gap - square) averaged over the squares and frames, and
+    returns the contiguous run around the peak that stays above half the peak.
+    """
+    W = rect_gray[0].shape[1]
+    acc, n = np.zeros(W), 0
+    cms = np.arange(rng_cm[0], rng_cm[1] + 1, 2.0)
+
+    def rows(m: float) -> slice:
+        a, b = sorted((float(geom.cm_to_y(m + half_cm)), float(geom.cm_to_y(m - half_cm))))
+        return slice(int(round(a)), int(round(b)) + 1)
+
+    for g in rect_gray:
+        L = g / max(float(np.median(g)), 1.0)
+        a = np.zeros(W)
+        for cm in cms:
+            gaps = np.maximum(L[rows(cm - 1)].mean(0), L[rows(cm + 1)].mean(0))
+            a += gaps - L[rows(cm)].mean(0)
+        acc += a / len(cms)
+        n += 1
+    c = acc / n
+    pk = int(np.argmax(c))
+    lo = hi = pk
+    while lo > 0 and c[lo - 1] >= 0.5 * c[pk]:
+        lo -= 1
+    while hi < W - 1 and c[hi + 1] >= 0.5 * c[pk]:
+        hi += 1
+    return lo, hi + 1
+
+
 def fit_projective(z: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
     """Least-squares (a, b, c) for y = (a z + b)/(1 + c z); linear in (a, b, c)."""
     A = np.column_stack([z, np.ones_like(z), -z * y])
@@ -148,6 +182,9 @@ class GageGeometry:
     proj: tuple[float, float, float]         # (a, b, c)
     rms_px: float                            # fit residual
     n_frames: int                            # frames used for calibration
+    mark_cols: tuple[int, int] | None = None  # columns of the 2 cm squares; None = game-camera defaults
+    mark_min_ref: float | None = None         # min square contrast (gray levels) to trust the marks; None = default
+    mark_bias_cm: float | None = None         # set => low-res gage: marks estimate (minus this bias) is the detector
 
     # -- image transforms ---------------------------------------------------
     def _M(self) -> np.ndarray:
@@ -199,6 +236,7 @@ class GageGeometry:
     @classmethod
     def load(cls, camera: str, gage: str) -> "GageGeometry":
         d = json.loads((CALIB_DIR / f"{camera}_{gage}.json").read_text())
-        for k in ("roi", "face_band", "bar_band", "proj"):
-            d[k] = tuple(d[k])
+        for k in ("roi", "face_band", "bar_band", "proj", "mark_cols"):
+            if d.get(k) is not None:
+                d[k] = tuple(d[k])
         return cls(**d)
