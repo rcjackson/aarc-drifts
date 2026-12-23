@@ -152,14 +152,16 @@ using the signed difference did not help (signed locks onto the 14 cm dip: 3.7 c
 | BrinnoN typeM_1 | 2.39 | squares-only | bias −0.99, gate 10 | 170 of 432 (39%) | same gage as game camera |
 | BrinnoE typeM_2 | 2.00 | squares-only | bias −1.38, gate 6.5 | 88 of 432 (20%) | |
 | BrinnoE typeM_5 | 1.97 | squares-only | bias −0.93, gate 6.0 | 85 of 432 (20%) | |
-| BrinnoE typeM_1 | 1.60 | calibrated only | none | — | one labelled frame above the gate: not usable |
+| BrinnoE typeM_1 | 1.60 | calibrated only | none | — | one labelled frame above the gate: not usable. Now has 16 labels (9 added by mistake from the typeM_2 list, valid for typeM_1), so an offset and gate could be fitted: not done |
 | BrinnoE typeM_3, typeM_4 | ≲1 | not done | — | — | ROIs 40×121, 30×79; no labels |
 | gamecameraN barber_1 | 6.6–7.0 | pole detector (`pole.py`) | top edge = 110 cm | 100 of 100 (5 flagged) | barber pole, ROI [249,151,158,840]; search window 19–7 cm. `rois.json` also holds an older, wider `typeB_1` ROI [203,200,265,803] that is not used |
 
 ## 5. Validation (all against the user's hand labels; error = detected − clicked snow line)
 
-Labels: gamecameraN typeM_1 55, gamecameraN barber_1 29, BrinnoN 33, BrinnoE typeM_1 7, typeM_2 32, typeM_5 21 rows (the detector scores 21 and 17 of the
-typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
+Labels: gamecameraN typeM_1 55, gamecameraN barber_1 40, BrinnoN 49, BrinnoE typeM_1 16, typeM_2 32, typeM_5 31 rows (the detector scores 21 of the
+typeM_2 rows and 27 of the typeM_5 rows; the rest are in frames too dim to measure). BrinnoE typeM_1 includes 9 rows that were meant for
+typeM_2 (the user labelled a typeM_2 frame list in the typeM_1 tool); their clicks are valid typeM_1 labels and were kept, so the
+`BrinnoE_typeM_2_next_to_label.txt` list (9 frames) still has to be labelled in the typeM_2 tool.
 
 - **Game camera, 55 labels**: mean abs error 0.61 cm (rmse 1.61, max 10.0). Unflagged n=47: 0.20 cm, max 0.70, bias
   −0.10. Flagged n=8: 3.0 cm. All 6 frames off by >0.75 cm are flagged; 2 of 8 flags are false alarms. Unflagged IR frames are within
@@ -168,9 +170,13 @@ typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
   flakes brighten the gaps), Nov 29 19:58/20:00/20:01 IR (+2.3, marks overestimate). ~45 frames are neither labelled nor flagged.
 - **History of the game-camera detector**: steps only 0.37 cm on first 28 labels → 1.56 cm on 36 labels (8 wrong) after
   the user labelled hard frames → squares cap 0.63 cm (3 wrong) → 0.61 cm on 55 labels (6 wrong, all flagged).
-- **BrinnoN, 33 labels**: before the saturation flag 0.78 cm mean, 2.44 max, 12 frames >0.75 cm. After: unflagged n=24
-  0.53 cm mean, 1.20 max; flagged n=9 mean 1.47, max 2.44. Leave-one-out on the first 19 labels was 0.57 cm. No unflagged
-  frame is >1.2 cm off, but five unflagged frames are 0.8–1.2 cm off (Nov 28 17:35; Nov 29 17:45, 18:25, 19:25, 23:45).
+- **BrinnoN, 49 labels** (33 when the saturation flag was designed): before the flag 0.78 cm mean, 2.44 max, 12 frames >0.75 cm
+  (on the first 33). With all 49: unflagged n=35 0.57 cm mean, 1.20 max, bias −0.13; flagged n=14 mean 1.28, max 2.44, bias −0.94.
+  All 8 frames off by >1.5 cm are flagged; 4 of 14 flags are false alarms. Leave-one-out on the first 19 labels was 0.57 cm.
+  Seven unflagged frames are 0.77–1.20 cm off (Nov 27 19:05; Nov 28 01:35, 17:35; Nov 29 17:45, 18:25, 19:25, 23:45).
+  **The saturation threshold was tested on the 16 new labels** (six frames in the 0.12–0.6 range): saturation <0.12 n=30 mean 0.55;
+  0.12–0.3 (unflagged) n=5 mean 0.67, max 0.98; 0.3–0.6 (flagged) n=6 mean 1.19, max 2.44; >0.6 n=8 mean 1.35. So 0.3 holds, but only
+  one lighting episode (Nov 29 clear-sky afternoon) is behind it.
 - **Barber pole, 29 labels**: before the IR correction mean abs error 0.33 cm (max 1.02), IR 0.39 cm with bias −0.33
   and 4 frames off by 0.75–1.02 cm. After it: **0.21 cm (max 0.70), 0 frames off by >0.75 cm**; colour n=6 0.12 cm, IR n=23
   0.23 cm (bias −0.01). The IR figure is in-sample; the leave-one-out IR error is 0.24 cm (raw 0.38). 3 of 100 frames are
@@ -179,11 +185,18 @@ typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
   over 2 cm; IR and colour offsets agree (−0.34 vs −0.25 cm; were −0.76 vs −0.25). Pre-event IR frames: median 11.14 cm
   (was 10.58), sd 0.31; plateau unchanged at 16.5. Remaining scatter is about 0.3–0.4 cm per frame, noise that a temporal
   average would reduce. The signal choice by lighting and the window were made on the same labels; only 6 are colour frames.
+  **With 40 labels (11 new, mostly colour frames):** unflagged n=37 mean 0.25 cm (max 1.27). Colour n=14 0.30 cm (bias +0.19, max 1.27:
+  three dusk colour frames with snow near 10.8 cm read +0.66, +0.81 and +1.27); IR unflagged n=23 0.23 cm (bias −0.01, max 0.70). Three
+  flagged IR frames (Nov 27 11:15 and 15:56, Nov 28 13:50) read about 16 cm against a true 10–11 (5–6 cm off) and are correctly flagged.
+  The colour figure is therefore 0.30 cm, not 0.12; the earlier value rested on 6 frames.
 - **BrinnoE** (after labelling the Nov 27 frames; offsets refit, gates unchanged): typeM_2 scores 21 labels: unflagged n=14
   mean 1.07 cm (max 4.66), flagged n=7 mean 3.4. typeM_5 scores 17: unflagged n=14 mean 0.68 (max 6.00), flagged n=3 mean 6.5.
   **Three unflagged frames are 4–6 cm too deep**: typeM_2 Nov 27 01:40 and 02:30 (16.1 cm vs 11.6) and typeM_5 Nov 27 00:40 (19.4 vs
   13.5), all in the Nov 27 00:00–03:00 UTC dusk. Without them the other unflagged frames are within 1.5 cm (typeM_2 n=12 mean 0.50;
-  typeM_5 n=13 mean 0.27, max 0.59). Before the Nov 27 labels the unflagged figures looked like 0.59 and 0.29 cm because every
+  typeM_5 n=13 mean 0.27, max 0.59). **After 10 more typeM_5 labels (27 scored):** unflagged n=20 mean 0.56 (max 6.00, the one dusk
+  miss; the rest mean 0.27), flagged n=7 mean 6.7 (five off >1.5 cm, up to 20 cm). Unflagged by period: pre-event n=9 0.88, event n=3
+  0.34, post-event plateau n=8 **0.28 (max 0.51)**, which is the first real check of the plateau. typeM_2 has no new labels yet.
+  Before the Nov 27 labels the unflagged figures looked like 0.59 and 0.29 cm because every
   label was inside the event; the gates were chosen on the labels, so even these are partly in-sample.
 - **Calibration vs typed readings** (weaker truth): gamecameraN 0.34, BrinnoN 0.72, typeM_2 0.45, typeM_5 0.25,
   typeM_1 1.16 cm.
@@ -212,7 +225,9 @@ typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
     but on the east gages it is far worse: bias +4.8 cm, errors to 28 cm); **fit residual** as a flag (separates
     BrinnoN's bad block, but would flag half of the good typeM_5 frames); unclipped contrast > 1.5 (good frames exceed it).
   - Adopted: the **saturation flag** (0.00–0.18 on every frame within 1.2 cm; 0.56–0.68 on the 9 overexposed frames,
-    7 of them off by 1.5–2.4 cm). Derived from one lighting episode; the threshold has a wide empty gap but no second case.
+    7 of them off by 1.5–2.4 cm). Derived from one lighting episode. The 0.18–0.56 gap is empty only among *labelled* frames: 13 unlabelled
+    usable BrinnoN frames have saturation 0.12–0.57 (nine at 0.19–0.29, just under the 0.3 threshold), so the threshold is
+    untested where it matters; labelling those frames (`outputs/step5/BrinnoN_typeM_1_next_to_label.txt`) is the test.
 - Typed whole-cm readings are noisy on Brinno (six frames typed 11 cm while the click moved 11.4 → 13.1 cm). Use the
   clicked snow line for scoring and cross-camera checks.
 - The earlier "97% within 1 cm of the game camera" for BrinnoN used matches within 6 min and missed the Nov 29
@@ -253,4 +268,10 @@ typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
   pinned and counted, accuracy stated in the footnote. Check the rendered PNG for overlaps before reporting.
 - To get new labels, write a list file under `outputs/step5/` and give the user the `annotate.py --files-from` command
   (ordered by importance: flagged frames, detection/marks disagreements, unflagged runs, then low-contrast spot checks).
+- **Check new labels before scoring them.** Labels have been entered in the wrong gage's file and with the top and snow clicks
+  swapped (8 rows in 4 files, plus 9 typeM_2-list rows landing in `BrinnoE_typeM_1.csv`). For every label file confirm: both clicks
+  inside the gage's ROI; the top click maps to ≈100 cm (110 for `barber_1`) and the snow click to 4–30 cm; the typed reading is within
+  ~3 cm of the click; the new row count matches the list given. A swapped row has a top click near the snow depth and a snow click near
+  100 cm. Report anything odd and ask before fixing; never edit labels silently. The annotator writes **CRLF** line endings, so rewrite
+  with `lineterminator='\r\n'` (except `gamecameraN_barber_1.csv`, which is LF at HEAD) or the diff shows every row changed.
 - Keep data and personal/project details out of any external service call.
