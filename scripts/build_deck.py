@@ -184,7 +184,7 @@ def build(out: Path) -> None:
         "All times are UTC (Alaska standard time is UTC−9). Cameras are fixed, so each gage gets one hand-drawn ROI.",
         "The Type M gage is 1 m tall, so its top reads 100 cm. It has 2 cm squares, 5 cm wedges and numbered 10 cm bars.",
         "The readme says 1 cm increments for the Type M. The images show 2 cm squares, so the readme is wrong on this point.",
-        f"Ground truth: {n_labels} hand-labelled frames across five gages (top and snow-line clicks plus a typed reading).",
+        f"Ground truth: {n_labels} hand-labelled frames across six gages (top and snow-line clicks plus a typed reading).",
     ], MARGIN, 4.55, W - 2 * MARGIN, 2.7, 15)
 
     # 3 -- pipeline
@@ -235,7 +235,7 @@ def build(out: Path) -> None:
     ], MARGIN, 1.95, W - 2 * MARGIN, [2.3, 1.0, 1.0, 2.2, 5.2], size=13, row_h=0.56, bold_first_col=True)
     bullets(s, [
         "Typed readings are whole centimetres and noisy at Brinno resolution (six frames typed 11 cm while the clicked line moved 11.4 to 13.1 cm), so the cross-camera checks use the clicks.",
-        "Not yet calibrated: BrinnoE typeM_3 and typeM_4 (no labels, about 1 px per cm or less) and the barber poles.",
+        "Not yet calibrated: BrinnoE typeM_3 and typeM_4 (no labels, about 1 px per cm or less). The game camera's barber pole has its own calibration (see the barber pole slide).",
         "The bar column band is found automatically (autocorrelation at the bar spacing); on BrinnoN it picked the band chosen by hand.",
     ], MARGIN, 5.6, W - 2 * MARGIN, 1.7, 14)
 
@@ -268,6 +268,26 @@ def build(out: Path) -> None:
         "45 frames are neither labelled nor flagged and have not been checked.",
     ], 8.3, 4.1, 4.5, 3.2, 13)
     text(s, "Error = detected minus the hand-clicked snow line. Distrust the flagged frames.", MARGIN, 6.45, 7.4, 0.6, 12, color=INK2)
+
+    # 7b -- barber pole
+    s = new_slide(prs, "Barber pole: game camera",
+                  "gamecameraN barber_1: the snow line is where the lowest white band stops being visible.")
+    picture(s, fig / "step5" / "gamecameraN_barber_1_timeseries.png", MARGIN, 1.7, 7.4, 4.6)
+    table(s, [
+        ["Frames", "n", "Mean error", "Worst"],
+        ["All labelled", "40", "0.65 cm", "6.2 cm"],
+        ["Not flagged", "37", "0.25 cm", "1.27 cm"],
+        ["Colour", "14", "0.30 cm", "1.27 cm"],
+        ["IR, not flagged", "23", "0.23 cm", "0.70 cm"],
+    ], 8.3, 1.8, 4.5, [1.7, 0.6, 1.5, 1.0], size=13, row_h=0.42, bold_first_col=True)
+    bullets(s, [
+        "Calibrated from the band edges: tilt −1.30°, fit error 0.22 cm (about 7 times looser than the Type M bars). The top edge = 110 cm was inferred from your typed readings; the image cannot say.",
+        "Colour frames use edge sharpness, IR frames use the pole's contrast with the snow beside it. An IR bias near the 10 cm band edge is corrected (−0.75 cm, fading over 2 cm); leave-one-out IR error 0.24 cm.",
+        "The pole reads about 0.4 cm below the Type M gage (sd 0.24). Pole zero or click convention: the data cannot separate them.",
+        "3 of 100 frames are flagged (all IR, 5–6 cm off). Range 7–19 cm.",
+    ], 8.3, 4.0, 4.5, 3.3, 12)
+    text(s, "Error = detected minus the hand-clicked snow line. IR error includes a correction fitted on the same labels (in-sample). Only 14 colour labels.",
+         MARGIN, 6.45, 7.4, 0.6, 12, color=INK2)
 
     # 8 -- lessons
     s = new_slide(prs, "How the detector got here", "Each step was driven by the failures the previous labels exposed.")
@@ -310,13 +330,13 @@ def build(out: Path) -> None:
     picture(s, fig / "step5" / "brinno_timeseries.png", MARGIN, 1.8, 6.4, 5.5)
     table(s, [
         ["Gage", "Frames measurable", "Unflagged vs labels"],
-        ["BrinnoN typeM_1", "170 of 432 (39%)", "0.53 cm mean, 1.20 worst (24 labels)"],
+        ["BrinnoN typeM_1", "170 of 432 (39%)", "0.57 cm mean, 1.20 worst (35 labels)"],
         ["BrinnoE typeM_2", "88 of 432 (20%)", "1.07 cm mean, 4.7 worst (14 labels)"],
-        ["BrinnoE typeM_5", "85 of 432 (20%)", "0.68 cm mean, 6.0 worst (14 labels)"],
+        ["BrinnoE typeM_5", "85 of 432 (20%)", "0.56 cm mean, 6.0 worst (20 labels)"],
         ["BrinnoE typeM_1", "not usable", "—"],
     ], 7.3, 1.8, 5.5, [1.7, 1.6, 2.6], size=12, row_h=0.55, bold_first_col=True)
     bullets(s, [
-        "Three unflagged east-gage frames, all on Nov 27 00:00–03:00 UTC (dusk), read 4–6 cm too deep (without them: 0.50 and 0.27 cm). No lighting feature separates them from good frames.",
+        "Three unflagged east-gage frames, all on Nov 27 00:00–03:00 UTC (dusk), read 4–6 cm too deep (without them: 0.50 and 0.27 cm). No lighting feature separates them from good frames. On the typeM_5 post-event plateau 8 unflagged frames average 0.28 cm.",
         "The east gages have no measurements for almost all of Nov 29 after about 02:00 (the sunny day).",
         "BrinnoN tracks the game camera before, during and after the event.",
     ], 7.3, 4.65, 5.5, 2.6, 13)
@@ -329,7 +349,7 @@ def build(out: Path) -> None:
     bullets(s, [
         "Direct low sun blows the gage face out to yellow, and the brightness step down the face fools the square-contrast measure. The fit gives no warning.",
         "The detector read 15.2, 16.9, 14.7 and 17.1 cm in successive blocks; your labels put the truth at 15.9–16.7 cm throughout.",
-        "Fix: flag frames where more than 30% of face pixels are saturated (a channel at 245 or above). All 7 frames with errors of 1.5 cm or more are flagged, 2 of 9 flags are false alarms, and the unflagged frames reach only 1.2 cm.",
+        "Fix: flag frames where more than 30% of face pixels are saturated (a channel at 245 or above). All 8 frames with errors of 1.5 cm or more (of 49 labels) are flagged, 4 of 14 flags are false alarms, and the unflagged frames reach only 1.2 cm. Frames just under the threshold (saturation 0.12–0.3) average 0.67 cm, so 0.3 holds, but it rests on one lighting episode.",
         "Tested and rejected: a gap-averaged contrast (better on BrinnoN, much worse on the east gages) and the fit residual as a flag (does not transfer).",
     ], MARGIN, 4.8, W - 2 * MARGIN, 2.5, 13)
 
@@ -350,10 +370,10 @@ def build(out: Path) -> None:
         "Night: the Brinno gages cannot be measured in the dark. Only the game camera, with IR, covers the night.",
         "Sunny Nov 29: the east gages are unmeasurable, and BrinnoN loses its overexposed frames to the flag.",
         "Unflagged errors remain: BrinnoN reads about 1 cm shallow from 17:45 to 19:25 on Nov 29, and three east-gage frames on Nov 27 (00:00–03:00 UTC, dusk) read 4–6 cm too deep. Other unlabelled stretches are unchecked.",
-        "Small samples: the flag threshold and contrast gates come from one event and one lighting episode, with 21 and 17 scored labels on the east gages.",
+        "Small samples: the flag threshold and contrast gates come from one event and one lighting episode, with 21 and 27 scored labels on the east gages.",
         "Game camera: 3 known wrong frames (low-contrast IR, falling snow) are flagged but not corrected, and 45 frames have not been checked.",
         "Range: the ROI stops about 6 cm above the ground, so snow shallower than that cannot be detected.",
-        "Not built: the barber poles, the unmarked poles, BrinnoE typeM_3 and typeM_4, and the gamecameraN typeB_1 gage (ROI drawn, not calibrated).",
+        "Not built: poles in the Brinno views, unmarked poles, and BrinnoE typeM_3 and typeM_4. The game camera's barber pole works but is only measurable between about 7 and 19 cm.",
     ], MARGIN, 1.8, W - 2 * MARGIN, 5.4, 15)
 
     # 14 -- next steps
@@ -361,7 +381,7 @@ def build(out: Path) -> None:
     bullets(s, [
         "Combine cameras for BrinnoN: anchor it to the game camera and average over a few hours. The evening errors alternate in sign, so this should cut them to about 0.5 cm.",
         "Find what separates the east-gage dusk failures from good frames. Brightness and saturation do not, and the wrong readings form runs, so a neighbour median cannot fix them.",
-        "Barber poles: no 2 cm squares exist there, so the 10 cm colour bands become the cue. Start with gamecameraN typeB_1.",
+        "Barber pole: average its detections over a few hours (per-frame scatter is 0.3–0.4 cm) and decide whether its 0.4 cm offset from the Type M gage is the pole zero. Poles in other views and unmarked poles have no ROI yet.",
         "BrinnoE typeM_3 and typeM_4: probably 1 px per cm or less; check whether anything is measurable before investing.",
         "Step 6: one depth series per gage with an uncertainty, combining cameras and hours, scored against the labels.",
         "Replace the single-event tuning: a second event or a second lighting regime would test the flag and the gates.",
