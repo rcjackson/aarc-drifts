@@ -47,6 +47,7 @@ scripts/calibrate_gage.py   rectify + find bars + fit scale -> calibration/<cam>
 scripts/calibrate_pole.py   same for a barber pole, from its black/white band edges
 scripts/detect_snowline.py  run detector on all frames, score vs labels, write CSVs and suspect list
 scripts/detect_pole.py      pole detector on all frames, score vs labels and vs the Type M gage, time series PNG
+scripts/fit_pole_bias.py    fit the IR bias near the pole's 10 cm band edge from labels (stores it in the calibration JSON)
 scripts/fit_mark_bias.py    fit the squares offset + contrast gate for coarse gages from labels
 scripts/plot_depth.py       game-camera time series PNG
 scripts/plot_brinno.py      3-panel Brinno series vs the game camera
@@ -131,6 +132,17 @@ spurious steps at 20 cm. Flags: neighbour-median outlier test and a step on the 
 separate good from bad IR frames (0.3–0.9 either way), so it is not used. Snow deeper than ~19 cm (into the black band
 above) or shallower than ~7 cm cannot be measured.
 
+**IR bias near the pole's 10 cm band edge.** The lowest white band ends at 10 cm and the black band below looks like dark
+snow in IR, so when the snow is within ~2 cm above that edge the step fit is pulled down. Labelled IR error was −0.53 cm at
+snow ≈ 11 cm, −0.22 rising, −0.02 on the plateau (>15 cm). The averaged IR profile shows why: the real snow edge falls from
+0.59 to 0.18 (normalised) between 11.5 and 10.5 cm, midpoint ≈ 10.9 cm, while the step fit lands at ≈ 10.7. The band also has
+texture (dips near 14.5 and 18 cm where the snow beside the pole is as bright as the pole), which is why `|pole − bg|` is
+fragile. A constant offset barely helps (LOO 0.39 → 0.37 cm); `a·exp(−(cm − 10)/L)` with one fitted amplitude does
+(LOO 0.24 cm, amplitude −0.75 cm, L = 2 cm; any L from 0.5 to 6 cm gives 0.21–0.29). The correction is applied to IR frames
+only, uses `raw_cm` for the fit, and is stored as `ir_bias_amp_cm` / `ir_bias_len_cm` in the calibration JSON. Order:
+`detect_pole.py` → `fit_pole_bias.py` → `detect_pole.py`. Changing the background-strip geometry (gap 1–4, width 4–12) or
+using the signed difference did not help (signed locks onto the 14 cm dip: 3.7 cm error).
+
 ### 4.3 Per-gage state
 | Gage | px/cm | Mode | Offset / gate | Measurable frames | Notes |
 |---|---|---|---|---|---|
@@ -157,11 +169,14 @@ square contrast to score: 9 and 6).
 - **BrinnoN, 33 labels**: before the saturation flag 0.78 cm mean, 2.44 max, 12 frames >0.75 cm. After: unflagged n=24
   0.53 cm mean, 1.20 max; flagged n=9 mean 1.47, max 2.44. Leave-one-out on the first 19 labels was 0.57 cm. No unflagged
   frame is >1.2 cm off, but five unflagged frames are 0.8–1.2 cm off (Nov 28 17:35; Nov 29 17:45, 18:25, 19:25, 23:45).
-- **Barber pole, 29 labels**: mean abs error 0.33 cm (max 1.02, bias −0.24); colour n=6 0.12 cm, IR n=23 0.39 cm
-  (bias −0.33). Four labelled frames are off by 0.75–1.02 cm, all IR and unflagged; 5 of 100 frames are flagged. On the
-  87 frames neither this detector nor the Type M detector flags, colour agrees to within 1 cm of the usual offset on 19 of 20
-  and IR on 56 of 67 (none over 2 cm). Pre-event IR frames scatter 9.8–11.0 cm against labels near 11.1. The signal choice
-  by lighting and the window were made on these same labels; only 6 are colour frames.
+- **Barber pole, 29 labels**: before the IR correction mean abs error 0.33 cm (max 1.02), IR 0.39 cm with bias −0.33
+  and 4 frames off by 0.75–1.02 cm. After it: **0.21 cm (max 0.70), 0 frames off by >0.75 cm**; colour n=6 0.12 cm, IR n=23
+  0.23 cm (bias −0.01). The IR figure is in-sample; the leave-one-out IR error is 0.24 cm (raw 0.38). 3 of 100 frames are
+  flagged. Independent check on the unlabelled frames (89 that neither this detector nor the Type M detector flags):
+  colour within 1 cm of the usual pole−Type M offset on 19 of 20; IR on 66 of 69 (was 56 of 67 before the correction), none
+  over 2 cm; IR and colour offsets agree (−0.34 vs −0.25 cm; were −0.76 vs −0.25). Pre-event IR frames: median 11.14 cm
+  (was 10.58), sd 0.31; plateau unchanged at 16.5. Remaining scatter is about 0.3–0.4 cm per frame, noise that a temporal
+  average would reduce. The signal choice by lighting and the window were made on the same labels; only 6 are colour frames.
 - **BrinnoE**: typeM_2 9 labels 0.59 cm (max 1.26, LOO 0.73); typeM_5 6 labels 0.29 cm (max 0.66, LOO 0.42).
   Tiny label sets, all inside the event; the gates were chosen on the same labels, so these are optimistic.
 - **Calibration vs typed readings** (weaker truth): gamecameraN 0.34, BrinnoN 0.72, typeM_2 0.45, typeM_5 0.25,
@@ -208,7 +223,7 @@ square contrast to score: 9 and 6).
 - Not done: barber poles and unmarked poles (no 2 cm squares; the 10 cm colour bands would be the cue; start with
   gamecameraN barber_1, calibrated, still needs a snow-line detector), BrinnoE typeM_3/typeM_4/typeM_1, step 6 (combine cameras into one series with uncertainty).
 - Best next fixes in order: (1) temporal combination for BrinnoN anchored to the game camera (evening errors alternate in
-  sign, so averaging should cut them to ~0.5 cm); (2) label a few early Nov 27 east-gage frames; (3) improve IR on the barber pole (pre-event IR scatter) and decide whether its 0.4 cm offset from the Type M gage is the pole zero.
+  sign, so averaging should cut them to ~0.5 cm); (2) label a few early Nov 27 east-gage frames; (3) decide whether the pole's 0.4 cm offset from the Type M gage is the pole zero, and average the pole detections over a few hours (per-frame scatter is 0.3–0.4 cm).
 
 ## 8. Working agreements with the user
 

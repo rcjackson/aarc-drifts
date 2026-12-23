@@ -14,6 +14,13 @@ The window starts 1 cm below the band boundary at 20 cm (the black -> white chan
 step) and stops at the ROI bottom. Snow outside the window (deeper than about 19 cm or shallower than
 about 7 cm) cannot be measured; a step on the window edge is reported as suspect.
 
+**IR bias near the band edge.** In IR the lowest white band ends at 10 cm and the black band below it looks like dark
+snow, so when the snow is within a couple of cm above that edge the two blur together and the step fit is pulled
+down: on the labelled IR frames the error is -0.53 cm at 11 cm, -0.22 cm while rising, -0.02 cm above 15 cm. A
+constant offset barely helps, so the detected IR depth is corrected by ``amp * exp(-(cm - 10) / len)`` with the
+amplitude fitted from labels (``scripts/fit_pole_bias.py``; length fixed at 2 cm, leave-one-out error is 0.21-0.29 cm
+for any length from 0.5 to 6 cm, against 0.39 cm uncorrected). Colour frames need no correction.
+
 Choosing the signal by lighting was a judgement made on the same labels that score it: edge strength
 0.12 cm vs 0.51 cm in colour, pole-vs-background 0.38 cm vs 2.09 cm in IR.
 """
@@ -33,6 +40,8 @@ BG_COLS, BG_GAP = 12, 4      # background strips beside the pole: width and gap
 SMOOTH = 9                   # row smoothing kernel (taps, sigma = taps / 4)
 MIN_SEG = 5                  # rows on each side of a step
 EDGE_PAD = 8                 # a step within this many rows of the window edge is suspect
+BAND_EDGE_CM = 10.0          # white -> black band edge below the lowest white band
+IR_BIAS_LEN_CM = 2.0         # default decay length of the IR bias above that edge
 
 
 @dataclass
@@ -42,6 +51,12 @@ class PoleLine:
     kind: str                # "colour" or "IR" (which signal was used)
     ref: float               # level of the used signal on the reference band (before normalising)
     at_edge: bool            # step sits on the search window edge
+    raw_cm: float = float("nan")   # depth before the IR bias correction (== cm for colour frames)
+
+
+def ir_bias(cm: float, amp: float, length: float = IR_BIAS_LEN_CM) -> float:
+    """Bias (cm, detected - true) of an uncorrected IR detection at ``cm``; ``amp`` is its size at the band edge."""
+    return amp * float(np.exp(-max(cm - BAND_EDGE_CM, 0.0) / length))
 
 
 def _step_down(p: np.ndarray, lo: int, hi: int, min_seg: int = MIN_SEG) -> tuple[int | None, float]:
@@ -91,7 +106,11 @@ def detect_pole(geom: GageGeometry, roi_img: np.ndarray) -> PoleLine:
     ref = float(np.median(s[cy(REF_CM[0]):cy(REF_CM[1])]))
     top, bot = cy(SEARCH_CM[0]), min(cy(SEARCH_CM[1]), len(s) - MIN_SEG - 1)
     row, r2 = _step_down(s / max(abs(ref), 1e-3), top, bot)
+    kind = "colour" if colour else "IR"
     if row is None:
-        return PoleLine(float("nan"), 0.0, "colour" if colour else "IR", ref, False)
-    return PoleLine(float(geom.y_to_cm(row)), r2, "colour" if colour else "IR", ref,
-                    bool(row <= top + EDGE_PAD or row >= bot - EDGE_PAD))
+        return PoleLine(float("nan"), 0.0, kind, ref, False)
+    raw = float(geom.y_to_cm(row))
+    cm = raw
+    if not colour and geom.ir_bias_amp_cm is not None:
+        cm = raw - ir_bias(raw, geom.ir_bias_amp_cm, geom.ir_bias_len_cm or IR_BIAS_LEN_CM)
+    return PoleLine(cm, r2, kind, ref, bool(row <= top + EDGE_PAD or row >= bot - EDGE_PAD), raw)

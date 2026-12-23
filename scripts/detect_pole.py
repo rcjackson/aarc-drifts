@@ -53,7 +53,7 @@ def main() -> None:
     for f in list_frames(args.camera, args.root):
         s = detect_pole(geom, geom.crop(cv2.imread(str(f.path))))
         rows.append(dict(file=f.path.name, time_utc=f.time.isoformat(), kind=s.kind, depth_cm=s.cm,
-                         evidence=s.evidence, ref=s.ref, at_edge=s.at_edge))
+                         evidence=s.evidence, ref=s.ref, at_edge=s.at_edge, raw_cm=s.raw_cm))
     det = pd.DataFrame(rows).sort_values("time_utc").reset_index(drop=True)
     # evidence does not separate good from bad IR frames (R^2 0.3-0.9 either way), so only the
     # neighbour-median outlier test and the window-edge test are used.
@@ -128,9 +128,11 @@ def main() -> None:
              color=INK, ha="left", va="top")
     fig.text(0.07, 0.915, f"{len(bad_)} of {len(det)} frames flagged. Edge strength is used in colour frames, "
              "pole-vs-background in IR.", fontsize=9.5, color=INK2, ha="left", va="top")
-    fig.text(0.07, 0.01, "Automatic detection; first draft. The pole reads about 0.4 cm below the Type M gage by the labels.",
-             fontsize=8.5, color=INK2, ha="left", va="bottom")
-    fig.subplots_adjust(left=0.08, right=0.975, top=0.85, bottom=0.17)
+    fig.text(0.07, 0.01, "Automatic detection; first draft. The pole reads about 0.4 cm below the Type M gage by the labels.\n"
+             "IR depths include a correction (fitted on the labels) for a bias near the pole's 10 cm band edge; "
+             "leave-one-out error 0.24 cm.",
+             fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.5)
+    fig.subplots_adjust(left=0.08, right=0.975, top=0.85, bottom=0.19)
     png = args.out / f"{args.camera}_{args.gage}_timeseries.png"
     fig.savefig(png, dpi=150)
     print(f"plot -> {png}")

@@ -185,6 +185,8 @@ class GageGeometry:
     mark_cols: tuple[int, int] | None = None  # columns of the 2 cm squares; None = game-camera defaults
     mark_min_ref: float | None = None         # min square contrast (gray levels) to trust the marks; None = default
     mark_bias_cm: float | None = None         # set => low-res gage: marks estimate (minus this bias) is the detector
+    ir_bias_amp_cm: float | None = None       # barber pole, IR frames: bias of the detected depth at the 10 cm band edge
+    ir_bias_len_cm: float | None = None       # ... and the height over which it decays (see pole.py)
 
     # -- image transforms ---------------------------------------------------
     def _M(self) -> np.ndarray:

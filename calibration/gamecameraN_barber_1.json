@@ -49,5 +49,7 @@
   "n_frames": 22,
   "mark_cols": null,
   "mark_min_ref": null,
-  "mark_bias_cm": null
+  "mark_bias_cm": null,
+  "ir_bias_amp_cm": -0.7477863982105752,
+  "ir_bias_len_cm": 2.0
 }
