@@ -43,6 +43,7 @@ src/snowdepth/gage.py       tilt estimate, bar finder, projective fit, GageGeome
 src/snowdepth/snowline.py   signals, marks_estimate, detect(), flag_suspect(), face_saturation()
 scripts/annotate.py         OpenCV labelling tool (ROI, top click, snow click, typed cm); resumable
 scripts/calibrate_gage.py   rectify + find bars + fit scale -> calibration/<cam>_<gage>.json (+ QA overlay)
+scripts/calibrate_pole.py   same for a barber pole, from its black/white band edges
 scripts/detect_snowline.py  run detector on all frames, score vs labels, write CSVs and suspect list
 scripts/fit_mark_bias.py    fit the squares offset + contrast gate for coarse gages from labels
 scripts/plot_depth.py       game-camera time series PNG
@@ -77,6 +78,21 @@ Annotation CSV columns: `camera,gage,time_utc,file,roi_x,roi_y,roi_w,roi_h,top_x
    gage except the game camera.
 - Independent check of the game-camera scale: 41 squares at even-cm positions land within −0.04 cm (sd 0.03).
 
+### 4.1b Barber pole calibration (`calibrate_pole.py`, gamecameraN `barber_1`)
+- The pole has black/white bands every 10 cm and **red stains on the white bands**. Use the **brightest channel
+  (max of R, G, B)** for the row profile: red stays bright (invisible) and black stays dark, so only true black/white
+  edges remain. Gray luminance gives spurious extra edges inside the white bands.
+- Tilt −1.30° (sd 0.02°) from the 22 colour daylight frames; pole columns 73–94 (profile on 78–89). Ten alternating edges,
+  spacings 64.6–72.8 px. Black bands average 66.6 px and white 69.4 px, but an edge-type offset fit barely helps
+  (1.46 → 1.31 px), so the irregularity is in the pole, not blooming. Fit rms 1.46 px (0.22 cm), worst edge 3.1 px (0.45 cm),
+  i.e. about 7× looser than the Type M bars. Scale 6.96 px/cm at the top, 6.61 at the lowest edge.
+- **The absolute height is not in the image.** It is inferred from labels as the multiple of 10 cm that best matches
+  the typed readings: top edge = **110 cm** (median |click − typed| 0.33 cm; the next best choices, 120 and 100, are
+  ~10 cm off). The lowest edge is 20 cm; the base is buried. The script refuses to guess if labels do not separate the candidates.
+- Cross-check against the Type M gage in the same 29 frames (clicks): the pole reads **0.42 cm lower** (sd 0.24, max 0.87),
+  steady by day (−0.44, −0.44, −0.34). It could be the pole zero or a click convention; the data cannot separate them.
+  (Typed whole-cm readings made the pole look ~1 cm *higher*; the clicks are the better truth.)
+
 ### 4.2 Detect the snow line (`snowline.py`)
 **Game camera (step mode + squares cap)**
 - Signal 1: Lab colour distance of each row from the clean upper gage face (face cols 71–114, 85th percentile,
@@ -110,11 +126,11 @@ in `detect_snowline.py` (columns `sat_face`, `overexposed`). Not applied to the 
 | BrinnoE typeM_5 | 1.97 | squares-only | bias −0.86, gate 6.0 | 85 of 432 (20%) | |
 | BrinnoE typeM_1 | 1.60 | calibrated only | none | — | one labelled frame above the gate: not usable |
 | BrinnoE typeM_3, typeM_4 | ≲1 | not done | — | — | ROIs 40×121, 30×79; no labels |
-| gamecameraN typeB_1 | — | not done | — | — | barber pole; ROI drawn only |
+| gamecameraN barber_1 | 6.6–7.0 | calibrated only | top edge = 110 cm | — | barber pole, ROI [249,151,158,840]; no snow-line detector yet. `rois.json` also holds an older, wider `typeB_1` ROI [203,200,265,803] that is not used |
 
 ## 5. Validation (all against the user's hand labels; error = detected − clicked snow line)
 
-Labels: gamecameraN 55, BrinnoN 33, BrinnoE typeM_1 7, typeM_2 20, typeM_5 10 rows (only some E rows have enough
+Labels: gamecameraN typeM_1 55, gamecameraN barber_1 29, BrinnoN 33, BrinnoE typeM_1 7, typeM_2 20, typeM_5 10 rows (only some E rows have enough
 square contrast to score: 9 and 6).
 
 - **Game camera, 55 labels**: mean abs error 0.61 cm (rmse 1.61, max 10.0). Unflagged n=47: 0.20 cm, max 0.70, bias
@@ -171,9 +187,9 @@ square contrast to score: 9 and 6).
 - BrinnoN reads ~1 cm shallow in the 17:45–19:25 stretch of Nov 29 (unflagged).
 - The ROI stops about 6 cm above the ground; shallower snow cannot be detected.
 - Not done: barber poles and unmarked poles (no 2 cm squares; the 10 cm colour bands would be the cue; start with
-  gamecameraN typeB_1), BrinnoE typeM_3/typeM_4/typeM_1, step 6 (combine cameras into one series with uncertainty).
+  gamecameraN barber_1, calibrated, still needs a snow-line detector), BrinnoE typeM_3/typeM_4/typeM_1, step 6 (combine cameras into one series with uncertainty).
 - Best next fixes in order: (1) temporal combination for BrinnoN anchored to the game camera (evening errors alternate in
-  sign, so averaging should cut them to ~0.5 cm); (2) label a few early Nov 27 east-gage frames; (3) barber poles.
+  sign, so averaging should cut them to ~0.5 cm); (2) label a few early Nov 27 east-gage frames; (3) barber-pole snow-line detector.
 
 ## 8. Working agreements with the user
 
