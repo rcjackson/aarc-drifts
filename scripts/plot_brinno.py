@@ -109,10 +109,11 @@ def main() -> None:
     fig.text(0.07, 0.012,
              "Automatic detection; first draft. BrinnoN is the same gage as the game camera's, so its depths are comparable directly.\n"
              "The east gages stand elsewhere: their absolute depth differs, and they rose about 15% more over the event.\n"
-             "Against hand labels, unflagged frames are within 1.2 cm (BrinnoN, 24 labels, mean 0.5 cm) and 1.3 cm (east gages, 15 labels, all during the event; other hours unchecked).\n"
+             "Against hand labels, unflagged BrinnoN frames are within 1.2 cm (24 labels, mean 0.5 cm). On the east gages 25 of 28 unflagged labelled frames are within 1.5 cm;\n"
+             "the other 3 (Nov 27, 00:00-03:00 UTC, dusk) read 4-6 cm too deep, and unlabelled stretches are unchecked.\n"
              "BrinnoN's flags are mostly direct low sun blowing out the gage face (Nov 29, 20:00-24:00 UTC): those frames read up to 2.4 cm too shallow.",
              fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.5)
-    fig.subplots_adjust(left=0.07, right=0.975, top=0.895, bottom=0.15, hspace=0.30)
+    fig.subplots_adjust(left=0.07, right=0.975, top=0.895, bottom=0.165, hspace=0.30)
 
     out = args.dir / "brinno_timeseries.png"
     fig.savefig(out, facecolor=SURFACE)

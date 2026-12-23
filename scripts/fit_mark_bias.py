@@ -27,12 +27,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("camera")
     ap.add_argument("gage")
-    ap.add_argument("--min-ref", type=float, default=10.0,
-                    help="min reference square contrast (gray levels) for a frame to count as measurable")
+    ap.add_argument("--min-ref", type=float, default=None,
+                    help="min reference square contrast (gray levels) for a frame to count as measurable "
+                         "(default: the gage's stored gate if it has one, else 10)")
     ap.add_argument("--dir", type=Path, default=Path("outputs/step5"))
     args = ap.parse_args()
 
     geom = GageGeometry.load(args.camera, args.gage)
+    if args.min_ref is None:
+        args.min_ref = geom.mark_min_ref if geom.mark_min_ref is not None else 10.0
+        print(f"contrast gate {args.min_ref} ({'stored' if geom.mark_min_ref is not None else 'default'})")
     det = pd.read_csv(args.dir / f"{args.camera}_{args.gage}_snowline.csv")
     ann = pd.read_csv(Path("annotations") / f"{args.camera}_{args.gage}.csv")
     ann = ann[ann.status == "ok"].copy()

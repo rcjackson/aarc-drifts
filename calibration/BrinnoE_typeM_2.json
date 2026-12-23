@@ -50,5 +50,7 @@
     53
   ],
   "mark_min_ref": 6.5,
-  "mark_bias_cm": -1.5915119063019976
+  "mark_bias_cm": -1.3808075051224193,
+  "ir_bias_amp_cm": null,
+  "ir_bias_len_cm": null
 }

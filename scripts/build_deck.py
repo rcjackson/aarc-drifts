@@ -298,7 +298,7 @@ def build(out: Path) -> None:
     ], MARGIN, 1.85, 7.6, [2.4, 1.1, 1.6, 1.5, 1.3], size=13, row_h=0.42, bold_first_col=True)
     bullets(s, [
         "The brightness-step detector, ported unchanged, failed on BrinnoN: 8.1 cm mean error, and the edge signal was close to zero.",
-        "Squares-only mode: fit which squares are visible to one snow height, then subtract a per-gage offset fitted from labels (BrinnoN −0.99 cm, typeM_2 −1.59, typeM_5 −0.86).",
+        "Squares-only mode: fit which squares are visible to one snow height, then subtract a per-gage offset fitted from labels (BrinnoN −0.99 cm, typeM_2 −1.38, typeM_5 −0.93).",
         "A contrast gate marks dim frames as unmeasurable (10, 6.5 and 6.0 gray levels). In the dark there is no measurement at all.",
         "The column band holding the squares is found automatically from the periodic contrast.",
     ], MARGIN, 4.65, W - 2 * MARGIN, 2.6, 14)
@@ -311,12 +311,12 @@ def build(out: Path) -> None:
     table(s, [
         ["Gage", "Frames measurable", "Unflagged vs labels"],
         ["BrinnoN typeM_1", "170 of 432 (39%)", "0.53 cm mean, 1.20 worst (24 labels)"],
-        ["BrinnoE typeM_2", "88 of 432 (20%)", "0.59 cm mean, 1.26 worst (9 labels)"],
-        ["BrinnoE typeM_5", "85 of 432 (20%)", "0.29 cm mean, 0.66 worst (6 labels)"],
+        ["BrinnoE typeM_2", "88 of 432 (20%)", "1.07 cm mean, 4.7 worst (14 labels)"],
+        ["BrinnoE typeM_5", "85 of 432 (20%)", "0.68 cm mean, 6.0 worst (14 labels)"],
         ["BrinnoE typeM_1", "not usable", "—"],
     ], 7.3, 1.8, 5.5, [1.7, 1.6, 2.6], size=12, row_h=0.55, bold_first_col=True)
     bullets(s, [
-        "East-gage label sets are tiny, all fall inside the event, and the gates were chosen on them, so those errors are optimistic.",
+        "Three unflagged east-gage frames, all on Nov 27 00:00–03:00 UTC (dusk), read 4–6 cm too deep (without them: 0.50 and 0.27 cm). No lighting feature separates them from good frames.",
         "The east gages have no measurements for almost all of Nov 29 after about 02:00 (the sunny day).",
         "BrinnoN tracks the game camera before, during and after the event.",
     ], 7.3, 4.65, 5.5, 2.6, 13)
@@ -339,7 +339,7 @@ def build(out: Path) -> None:
         "BrinnoN and the game camera see the same gage: 11 matched times, 0.20 cm mean difference, slope 1.00.",
         "The east gages are different gages with different local snow: typeM_2 rises +5.7 cm and typeM_5 rises +5.6 cm over the event, against +4.6 to +4.8 cm on the north gage.",
         "That is about 15% more accumulation. The fitted slopes against the game camera (1.13 and 1.18) match it, so it looks real, not a scale error.",
-        "Absolute depths also differ: typeM_5 reads about 2.6 cm and typeM_2 about 0.4 cm above the game camera.",
+        "By your labels, typeM_2 starts level with the game camera (11.6 cm) and ends about 1 cm above it. typeM_5 starts 1.8 cm above it (13.5 cm; the detector reads 13.3, so this is real snow) and ends about 2.6 cm above.",
         "Plateau after the event: about 16.3 cm at the north gage, steady through Nov 29 apart from the flagged frames.",
         "The east gages are only comparable in the first part of Nov 29; after that they have no usable frames.",
     ], MARGIN, 1.85, W - 2 * MARGIN, 5.2, 16)
@@ -349,8 +349,8 @@ def build(out: Path) -> None:
     bullets(s, [
         "Night: the Brinno gages cannot be measured in the dark. Only the game camera, with IR, covers the night.",
         "Sunny Nov 29: the east gages are unmeasurable, and BrinnoN loses its overexposed frames to the flag.",
-        "Unflagged errors remain: BrinnoN reads about 1 cm shallow from 17:45 to 19:25 on Nov 29. Unlabelled stretches are unchecked, and some are visibly wrong: typeM_2 near 16 cm early on Nov 27 (true about 11.7), and a 19.4 cm first frame on typeM_5.",
-        "Small samples: the flag threshold and contrast gates come from one event and one lighting episode, with 9 and 6 labels on the east gages.",
+        "Unflagged errors remain: BrinnoN reads about 1 cm shallow from 17:45 to 19:25 on Nov 29, and three east-gage frames on Nov 27 (00:00–03:00 UTC, dusk) read 4–6 cm too deep. Other unlabelled stretches are unchecked.",
+        "Small samples: the flag threshold and contrast gates come from one event and one lighting episode, with 21 and 17 scored labels on the east gages.",
         "Game camera: 3 known wrong frames (low-contrast IR, falling snow) are flagged but not corrected, and 45 frames have not been checked.",
         "Range: the ROI stops about 6 cm above the ground, so snow shallower than that cannot be detected.",
         "Not built: the barber poles, the unmarked poles, BrinnoE typeM_3 and typeM_4, and the gamecameraN typeB_1 gage (ROI drawn, not calibrated).",
@@ -360,7 +360,7 @@ def build(out: Path) -> None:
     s = new_slide(prs, "Next steps", "In the order I would do them.")
     bullets(s, [
         "Combine cameras for BrinnoN: anchor it to the game camera and average over a few hours. The evening errors alternate in sign, so this should cut them to about 0.5 cm.",
-        "Label a few early Nov 27 frames on BrinnoE typeM_2 and typeM_5 to find out how wrong the unflagged stretches are.",
+        "Find what separates the east-gage dusk failures from good frames. Brightness and saturation do not, and the wrong readings form runs, so a neighbour median cannot fix them.",
         "Barber poles: no 2 cm squares exist there, so the 10 cm colour bands become the cue. Start with gamecameraN typeB_1.",
         "BrinnoE typeM_3 and typeM_4: probably 1 px per cm or less; check whether anything is measurable before investing.",
         "Step 6: one depth series per gage with an uncertainty, combining cameras and hours, scored against the labels.",

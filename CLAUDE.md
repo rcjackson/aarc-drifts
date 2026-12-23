@@ -13,7 +13,9 @@ checking against hand labels; numbers are measured, not aspirational.
   certainly the same physical gage as BrinnoN `typeM_1` (cross-check: 0.20 cm mean difference).
 - `BrinnoN`, `BrinnoE`: 432 PNG each, 1920×1080, every 10 min, 118° lens, **no IR** (dark at night).
 - Campaign: Nov 27–29, 2026. Snow event Nov 28 14:00–19:00 UTC (mostly dark → IR on the game camera). North gage
-  went ~11.7 → ~16.3 cm (+4.6 cm) and stayed there. East gages rose ~15% more (+5.6/+5.7 cm).
+  went ~11.7 → ~16.3 cm (+4.6 cm) and stayed there. East gages rose ~20% more (+5.7 cm typeM_2, +5.6 cm typeM_5). By the labels
+  typeM_2 starts at 11.6 cm (level with the game camera) and typeM_5 at **13.5 cm: about 1.8 cm more snow than the north
+  gage, which is real and not a detector offset** (the detector reads 13.3 there).
 - Gage: USGS Type M, 1 m, 65 mm wide, **top = 100 cm**. Marks: 2 cm squares, 5 cm wedges, numbered 10 cm bars.
   **The readme PDF says Type M has 1 cm increments; that is wrong for this gage** (the images show 2 cm squares).
   Barber poles (colour change every 10 cm) and unmarked poles exist but have no detector yet.
@@ -148,16 +150,16 @@ using the signed difference did not help (signed locks onto the 14 cm dip: 3.7 c
 |---|---|---|---|---|---|
 | gamecameraN typeM_1 | 7.15 | step + squares cap | cap needs ref ≥ 30 | 100 of 100 | uses legacy default columns (no `mark_cols`) |
 | BrinnoN typeM_1 | 2.39 | squares-only | bias −0.99, gate 10 | 170 of 432 (39%) | same gage as game camera |
-| BrinnoE typeM_2 | 2.00 | squares-only | bias −1.59, gate 6.5 | 88 of 432 (20%) | |
-| BrinnoE typeM_5 | 1.97 | squares-only | bias −0.86, gate 6.0 | 85 of 432 (20%) | |
+| BrinnoE typeM_2 | 2.00 | squares-only | bias −1.38, gate 6.5 | 88 of 432 (20%) | |
+| BrinnoE typeM_5 | 1.97 | squares-only | bias −0.93, gate 6.0 | 85 of 432 (20%) | |
 | BrinnoE typeM_1 | 1.60 | calibrated only | none | — | one labelled frame above the gate: not usable |
 | BrinnoE typeM_3, typeM_4 | ≲1 | not done | — | — | ROIs 40×121, 30×79; no labels |
 | gamecameraN barber_1 | 6.6–7.0 | pole detector (`pole.py`) | top edge = 110 cm | 100 of 100 (5 flagged) | barber pole, ROI [249,151,158,840]; search window 19–7 cm. `rois.json` also holds an older, wider `typeB_1` ROI [203,200,265,803] that is not used |
 
 ## 5. Validation (all against the user's hand labels; error = detected − clicked snow line)
 
-Labels: gamecameraN typeM_1 55, gamecameraN barber_1 29, BrinnoN 33, BrinnoE typeM_1 7, typeM_2 20, typeM_5 10 rows (only some E rows have enough
-square contrast to score: 9 and 6).
+Labels: gamecameraN typeM_1 55, gamecameraN barber_1 29, BrinnoN 33, BrinnoE typeM_1 7, typeM_2 32, typeM_5 21 rows (the detector scores 21 and 17 of the
+typeM_2 / typeM_5 rows; the rest are in frames too dim to measure).
 
 - **Game camera, 55 labels**: mean abs error 0.61 cm (rmse 1.61, max 10.0). Unflagged n=47: 0.20 cm, max 0.70, bias
   −0.10. Flagged n=8: 3.0 cm. All 6 frames off by >0.75 cm are flagged; 2 of 8 flags are false alarms. Unflagged IR frames are within
@@ -177,12 +179,17 @@ square contrast to score: 9 and 6).
   over 2 cm; IR and colour offsets agree (−0.34 vs −0.25 cm; were −0.76 vs −0.25). Pre-event IR frames: median 11.14 cm
   (was 10.58), sd 0.31; plateau unchanged at 16.5. Remaining scatter is about 0.3–0.4 cm per frame, noise that a temporal
   average would reduce. The signal choice by lighting and the window were made on the same labels; only 6 are colour frames.
-- **BrinnoE**: typeM_2 9 labels 0.59 cm (max 1.26, LOO 0.73); typeM_5 6 labels 0.29 cm (max 0.66, LOO 0.42).
-  Tiny label sets, all inside the event; the gates were chosen on the same labels, so these are optimistic.
+- **BrinnoE** (after labelling the Nov 27 frames; offsets refit, gates unchanged): typeM_2 scores 21 labels: unflagged n=14
+  mean 1.07 cm (max 4.66), flagged n=7 mean 3.4. typeM_5 scores 17: unflagged n=14 mean 0.68 (max 6.00), flagged n=3 mean 6.5.
+  **Three unflagged frames are 4–6 cm too deep**: typeM_2 Nov 27 01:40 and 02:30 (16.1 cm vs 11.6) and typeM_5 Nov 27 00:40 (19.4 vs
+  13.5), all in the Nov 27 00:00–03:00 UTC dusk. Without them the other unflagged frames are within 1.5 cm (typeM_2 n=12 mean 0.50;
+  typeM_5 n=13 mean 0.27, max 0.59). Before the Nov 27 labels the unflagged figures looked like 0.59 and 0.29 cm because every
+  label was inside the event; the gates were chosen on the labels, so even these are partly in-sample.
 - **Calibration vs typed readings** (weaker truth): gamecameraN 0.34, BrinnoN 0.72, typeM_2 0.45, typeM_5 0.25,
   typeM_1 1.16 cm.
 - **Cross-camera** (using clicks): BrinnoN vs game camera 11 matched times, mean 0.20 cm, slope 1.00. East gages:
-  slopes 1.13 (typeM_2) and 1.18 (typeM_5), offsets +0.4 and +2.6 cm, i.e. different gages with ~15% more local accumulation.
+  slopes 1.13 (typeM_2) and 1.18 (typeM_5), offsets +0.4 and +2.6 cm from the detections, i.e. different gages with ~15–20% more local
+  accumulation (by the labels typeM_2 is level with the game camera before the event and ~1 cm above it after; typeM_5 is 1.8 cm above it before and ~2.6 after).
   Without the outlier flags the east gages scatter 2.8 and 5.6 cm against the game camera; the flags rescue them.
 
 ## 6. Lessons and rejected ideas (so they are not retried blindly)
@@ -211,19 +218,26 @@ square contrast to score: 9 and 6).
 - The earlier "97% within 1 cm of the game camera" for BrinnoN used matches within 6 min and missed the Nov 29
   evening; the final plot exposed it. Check agreement against *all* labels and the plotted series, not only matched pairs.
 - Outlier flags catch isolated points, not runs of consecutive bad frames.
+- **Dusk failures on the east gages (Nov 27, 00:00–03:50 UTC)**: typeM_2 flips between ~11.9 and 16.1–20.0 cm; in that window
+  most readings are wrong, so no median filter over neighbours can fix it (the median is wrong too). Not overexposure (face
+  saturation 0.00–0.09 against the 0.3 flag), and not dimness (wrong frames have face brightness 65–89 and 165–181; correct ones
+  77–184, including dim event frames). Contrast `ref` 6.5–19.5 overlaps the good frames' 7–12, so the gate does not help. No
+  separating feature was found; do not add a flag without one.
+- **`fit_mark_bias.py` used to default its gate to 10 and silently overwrote a gage's stored gate** (typeM_2 6.5, typeM_5 6.0), refitting
+  the offset on a handful of frames. It now keeps the stored gate unless `--min-ref` is given. Gates: BrinnoN 10, typeM_2 6.5, typeM_5 6.0.
 
 ## 7. Known problems and open work
 
 - Brinno gages are unmeasurable in the dark; the east gages have essentially no measurements after ~02:00 Nov 29.
-- Unlabelled stretches are unchecked and some are visibly wrong: typeM_2 shows ~16 cm early on Nov 27 (true ≈ 11.7);
-  typeM_5's first frame reads 19.4 cm (unflagged).
+- East-gage dusk failures (confirmed by labels): three unflagged frames on Nov 27, 00:00–03:00 UTC read 4–6 cm too deep (see §6).
+  Other unlabelled stretches are still unchecked.
 - The flag threshold and contrast gates are tuned on one event and tiny east-gage label sets.
 - BrinnoN reads ~1 cm shallow in the 17:45–19:25 stretch of Nov 29 (unflagged).
 - The ROI stops about 6 cm above the ground; shallower snow cannot be detected.
 - Not done: barber poles and unmarked poles (no 2 cm squares; the 10 cm colour bands would be the cue; start with
   gamecameraN barber_1, calibrated, still needs a snow-line detector), BrinnoE typeM_3/typeM_4/typeM_1, step 6 (combine cameras into one series with uncertainty).
 - Best next fixes in order: (1) temporal combination for BrinnoN anchored to the game camera (evening errors alternate in
-  sign, so averaging should cut them to ~0.5 cm); (2) label a few early Nov 27 east-gage frames; (3) decide whether the pole's 0.4 cm offset from the Type M gage is the pole zero, and average the pole detections over a few hours (per-frame scatter is 0.3–0.4 cm).
+  sign, so averaging should cut them to ~0.5 cm); (2) find what separates the east-gage dusk failures from the good frames (25 pre-event labels now exist); (3) decide whether the pole's 0.4 cm offset from the Type M gage is the pole zero, and average the pole detections over a few hours (per-frame scatter is 0.3–0.4 cm).
 
 ## 8. Working agreements with the user
 
